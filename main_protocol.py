@@ -68,9 +68,12 @@ def load_ensembles(strc_info):
 
 def main():
     # Acquire experiment settings
-    exp_info = get_exp_info(user = 'Saul', experiment_type='experiment')
+    exp_info = get_exp_info(user = 'Saul', experiment_type='bmi')
     task_set = get_bmi_settings(save=True)
     fb_set = get_fb_settings()
+
+    # Check if arduino is available, else return none maybe
+    #a = serial.Serial(fb_set['arduino']['com'], fb_set['arduino']['baudrate'])
 
     # Storing path and environment data
     save_path = Path(exp_info['save_base_dir']) / exp_info['project'] / exp_info['animal'] / exp_info['experiment'] /exp_info['date'] / exp_info['day']
@@ -93,10 +96,12 @@ def main():
     else:
         print("Stopping...")
         return
+
     roi_bg, task_set = get_roi_bg(task_set, path_data)
     # Should pass the recording to suite2p rather than creating a mean
     roi_info = get_roi_data(roi_bg, path_data, task_set, True)
 
+    exit()
     if confirm("Acquire Baseline? [Y/y] "):
         print("Acquiring Baseline...")
     else:

@@ -52,8 +52,7 @@ def main():
     #a = serial.Serial(fb_set['arduino']['com'], fb_set['arduino']['baudrate'])
 
     # Storing path and environment data
-    save_path = Path(exp_info['save_base_dir']) / exp_info['project'] / exp_info['animal'] / exp_info['experiment'] / \
-                exp_info['date'] / exp_info['day']
+    save_path = Path(exp_info['save_base_dir']) / exp_info['project'] / exp_info['animal'] / exp_info['experiment'] / exp_info['date'] / exp_info['day']
     path_data = {
         'save_path': save_path.expanduser().resolve(),
         'sldy_path': save_path / 'slidebook'

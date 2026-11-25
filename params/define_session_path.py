@@ -5,8 +5,6 @@ def get_session_info(user: str = 'guest', project: str = 'demo', animal: str = '
     date = datetime.today().strftime('%Y%m%d')
     start_time = datetime.now().strftime('%H%M%S')
 
-    session_info['sldy_data'] = f'{}'
-
     return {
         'user': user,
         'project': project,

@@ -14,7 +14,7 @@ from params.play_tone import play_tone
 from slidebook.SBAccess import SBAccess, MicroscopeHardwareComponent, MicroscopeStates
 
 from roi_acqnvs_3i import get_roi_bg, get_roi_data, get_roi_bg_sbaccess
-from params.define_exp_path import get_exp_info
+from params.define_session_path import get_session_info
 from params.define_bmi_task_settings import get_bmi_settings
 from params.define_fb_audio_settings import get_fb_settings
 
@@ -44,7 +44,7 @@ def confirm(prompt):
 
 def main():
     # Acquire experiment settings
-    exp_info = get_exp_info(user = 'Saul', protocol='bmi')
+    session_info = get_session_info()
     task_set = get_bmi_settings(save=True)
     fb_set = get_fb_settings()
 
@@ -52,7 +52,7 @@ def main():
     #a = serial.Serial(fb_set['arduino']['com'], fb_set['arduino']['baudrate'])
 
     # Storing path and environment data
-    save_path = Path(exp_info['save_base_dir']) / exp_info['project'] / exp_info['animal'] / exp_info['experiment'] / exp_info['date'] / exp_info['day']
+    save_path = Path(session_info['base_dir']) / session_info['project'] / session_info['animal'] / session_info['session']
     path_data = {
         'save_path': save_path.expanduser().resolve(),
         'sldy_path': save_path / 'slidebook'
@@ -101,6 +101,7 @@ def main():
         roi_bg, task_set = get_roi_bg_sbaccess(task_set, path_data, sb_access)
         # Should pass the recording to suite2p rather than creating a mean
         #roi_info = get_roi_data(roi_bg, path_data, task_set, True)
+        roi_info = get_roi_data(roi_bg, path_data, task_set, True)
         sb_access.CloseSlide(slide_id, True) # slide_id should be the same as sb_access.GetTargetSlide()
         s.close()
         exit()

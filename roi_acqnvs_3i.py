@@ -164,6 +164,69 @@ def get_roi_data(image_data, path_data, task_set, plot=False, run=''):
     return roi_info
 
 
+def get_roi_data_new(image_data, path_data, task_set, plot=False):
+    roi_data_path = path_data['save_path'] / 'roi_info.npz'
+
+    # Check suite2p's way of creating the mean image and use that method.
+    #image_data = np.load('F:cabmi/bmi_test/slidebook/capture_slide.dir/Streamtodisk-1765822852-121.imgdir/ImageData_Ch0_TP0000000.npy')
+    # Don't create a mean. Pass to suite2p frame by frame
+    im_raw = np.nanmean(image_data, axis=0)
+    #im_raw = image_data
+
+    # Single image is used to locate ROIs (Old method)
+    #im_raw = sb_file_reader.ReadImagePlaneBuf(capture, 0, 0, 0, task_set['im']['chan_data']['green']['fp_idx'], True)
+    #im_raw = path_data['test_data'][99]
+
+    # Scale image to see ROIs better
+    print('\nImage Scaling')
+    print('----------------------------------------')
+    im_sc_struct, _ = scale_im_interactive(im_raw, [],0)
+    im_bg = im_sc_struct[-1]['im']
+    plt.figure()
+    plt.imshow(im_bg, cmap='bone', vmin=0, vmax=4 * np.nanmean(im_bg))
+    plt.title('Background for tseROI Identification')
+    plt.show()
+    plt.close()
+    print('----------------------------------------')
+
+    plot_images = [{'im': None, 'label': ''} for _ in range(2)]
+    plot_images[0]['im'] = im_raw # raw image
+    plot_images[0]['label'] = 'green mean'
+    plot_images[1]['im'] = im_bg # scaled image
+    plot_images[1]['label'] = 'scaled'
+
+    print('Obtaining ROI mask!')
+    print('----------------------------------------')
+    roi_mask = get_roi_mask(im_bg, path_data['save_path']) # must save suite2p files
+    roi_chan_data = [{}]
+    roi_data = label_mask2roi_data_single_channel(im_bg, roi_mask, roi_chan_data, task_set['im']['chan_data']['recording_chan'])
+
+    # See ROI if needed
+    if plot:
+        plt.figure()
+        plt.imshow(roi_data['roi_mask'], cmap='gray')
+        plt.title(f'ROI Mask. Num Roi: {roi_data["num_rois"]}')
+        plt.show()
+        plt.close()
+
+        plt.figure()
+        plt.imshow(roi_data['im_roi'], cmap='gray')
+        plt.title(f'ROI footprint overlay in blue. Num ROI: {roi_data["num_rois"]}')
+        plt.show()
+        plt.close()
+    print('----------------------------------------')
+
+    roi_info = {
+        'plot_images': plot_images,
+        'im_sc_struct': im_sc_struct,
+        'roi_data': roi_data
+    }
+
+    if task_set['expt']['rois']['save']:
+        np.savez_compressed(roi_data_path, **roi_info)
+
+    return roi_info
+
 def get_roi_bg(task_set, path_data):
     frame_limit = int(np.ceil(task_set['im']['fs'] * task_set['im']['time_sec']))
     roi_channel = task_set['im']['roi_channel']
@@ -423,6 +486,9 @@ def get_roi_bg_sbaccess_new(task_set, path_data, sb_access):
     finally:
         if sb_access.IsStreaming():
             sb_access.StopStreaming()
+            stream_name = 'roi_bg_rstream'
+            sb_access.SetImageName(capture, stream_name) #roi_bg_rstream*.imgr
+            stream_path = path_data['sldy_path'] / f'{path_data['sldy_name']}.dir' / f'{stream_name}*.imgdir' / 'ImageData_Ch0_TP0000000.npy'
         if sb_access.GetIsSlideModified(capture):
             image_data = np.load(path_data['sldy_path'])  # find exact place
             sb_access.SaveSlide(task_set['slide_id'])

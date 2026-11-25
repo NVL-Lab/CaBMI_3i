@@ -1,18 +1,40 @@
 from datetime import datetime
 
+def get_session_info(user: str = 'guest', project: str = 'demo', animal: str = 'm0', protocol: str = 'bmi', session: str = 'session0', base_dir: str = 'F:\\cabmi_test') -> dict:
 
-def get_exp_info(protocol: str = 'bmi', user: str = None) -> dict:
-    # Experiment directories
-    exp_info = {
+    date = datetime.today().strftime('%Y%m%d')
+    start_time = datetime.now().strftime('%H%M%S')
+
+    session_info['sldy_data'] = f'{}'
+
+    return {
         'user': user,
-        'project': 'PFF',
-        'animal': 'mouse0',
-        'experiment': protocol, # 'bmi_stim'
-        'date': datetime.today().strftime('%Y%m%d'),
-        'day': 'D0',
+        'project': project,
+        'animal': animal,
+        'protocol': protocol,
+        'session': session, # D0?
+        'base_dir': base_dir,
 
-        #'sldy_dir': '~/Downloads/bmi_sim',
+        'date': date,
+        'start_time': start_time,
+        'sldy_name': f'{date}T{start_time}_{animal}_{protocol}'
     }
+
+def get_sim_info(user: str = 'guest', project: str = 'demo', animal: str = 'm0', protocol: str = 'bmi', session: str = 'session0', base_dir: str = 'F:\\cabmi_test') -> dict:
+
+    session_info = {
+        'user': user,
+        'project': project,
+        'animal': animal,
+        'protocol': protocol,
+        'session': session, # D0?
+        'base_dir': base_dir,
+
+        'date': datetime.today().strftime('%Y%m%d'),
+        'start_time': datetime.now().strftime('%H%M%S'),
+    }
+
+    session_info['sldy_name'] = f'{exp_info["date"]}T{exp_info["start_time"]}_{animal}_{protocol}.sldy'
 
     # exp_info['recording_3i_dir'] = 'F:/cabmi_rg_pmts/bmi_test/slidebook/capture_slide.dir/capture_test-1768411287-992.imgdir/ImageData_Ch1_TP0000000.npy'
     if protocol == 'sim_3i_onedrive_win':

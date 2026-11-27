@@ -20,19 +20,21 @@ def get_session_info(user: str = 'guest', project: str = 'demo', animal: str = '
 
 def get_sim_info(user: str = 'guest', project: str = 'demo', animal: str = 'm0', protocol: str = 'bmi', session: str = 'session0', base_dir: str = 'F:\\cabmi_test') -> dict:
 
-    session_info = {
+    date = datetime.today().strftime('%Y%m%d')
+    start_time = datetime.now().strftime('%H%M%S')
+
+    exp_info = {
         'user': user,
         'project': project,
         'animal': animal,
         'protocol': protocol,
-        'session': session, # D0?
+        'session': session,  # D0?
         'base_dir': base_dir,
 
-        'date': datetime.today().strftime('%Y%m%d'),
-        'start_time': datetime.now().strftime('%H%M%S'),
+        'date': date,
+        'start_time': start_time,
+        'sldy_name': f'{date}T{start_time}_{animal}_{protocol}'
     }
-
-    session_info['sldy_name'] = f'{exp_info["date"]}T{exp_info["start_time"]}_{animal}_{protocol}.sldy'
 
     # exp_info['recording_3i_dir'] = 'F:/cabmi_rg_pmts/bmi_test/slidebook/capture_slide.dir/capture_test-1768411287-992.imgdir/ImageData_Ch1_TP0000000.npy'
     if protocol == 'sim_3i_onedrive_win':

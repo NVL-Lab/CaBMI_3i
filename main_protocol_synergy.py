@@ -72,7 +72,7 @@ def main():
         sb_access.SetTargetSlide(slide_id)
         sb_access.SaveAsSlide(
             slide_id,
-            str(path_data['sldy_path'] / exp_info['sldy_name']) # access denied folder already exists
+            str(path_data['sldy_path'] / session_info['sldy_name']) # access denied folder already exists
         )
 
         # Check if all hardware components are enabled. May only want to check for the components that are needed for the experiment
@@ -100,46 +100,45 @@ def main():
         task_set['slide_id'] = slide_id
         roi_bg, task_set = get_roi_bg_sbaccess(task_set, path_data, sb_access)
         # Should pass the recording to suite2p rather than creating a mean
-        #roi_info = get_roi_data(roi_bg, path_data, task_set, True)
         roi_info = get_roi_data(roi_bg, path_data, task_set, True)
+
+        '''
+            Baseline Acquisition: baseline_acqnvs_3i
+        '''
+        if confirm("Acquire baseline? [Y/y] "):
+            print("Acquiring baseline...")
+        else:
+            print("Stopping...")
+            return
+
+        if isinstance(roi_info, np.lib.npyio.NpzFile):
+            roi_data = roi_info['roi_data'].item()
+        else:
+            roi_data = roi_info['roi_data']
+
+        base_activity, task_set = baseline_acqnvs_3i(task_set, path_data, roi_data['roi_mask'])
+
         sb_access.CloseSlide(slide_id, True) # slide_id should be the same as sb_access.GetTargetSlide()
         s.close()
         exit()
 
-    cont = input("Acquire Baseline? [Y/y] ")
-    if cont == "" or cont.lower() == "y":
-        print("Acquiring Baseline...")
-    else:
-        print("Stopping...")
-        exit(0)
-    '''
-        Baseline Acquisition: baseline_acqnvs_3i
-    '''
-    if isinstance(roi_info, np.lib.npyio.NpzFile):
-        roi_data = roi_info['roi_data'].item()
-    else:
-        roi_data = roi_info['roi_data']
-
-    neuron_max = roi_data['num_rois']
-    base_activity, task_set = baseline_acqnvs_3i(task_set, path_data, roi_data['roi_mask'])
-
-    cont = input("Gather ROI info for BMI? [Y/y] ")
-    if cont == "" or cont.lower() == "y":
-        print("Plotting neurons...")
-    else:
-        print("Stopping...")
-        exit(0)
     '''
         Ensemble neuron data
     '''
+    if confirm("Gather ROI info for BMI? [Y/y] "):
+        print("Plotting neurons...")
+    else:
+        print("Stopping...")
+        return
+
     neuron_ensembles = []
     while True:
         if not task_set['expt']['calib']['load']:
-            plot_neurons_baseline(base_activity, None, None, neuron_max)
+            plot_neurons_baseline(base_activity, None, None, roi_data['num_rois'])
 
             for count in range(task_set['cb']['ensemble_count']):
                 print(f"Selecting neuron ensemble {count+1}")
-                ensemble = get_neuron_ensemble(neuron_max, task_set['cb']['neurons_per_ensemble'])
+                ensemble = get_neuron_ensemble(roi_data['num_rois'], task_set['cb']['neurons_per_ensemble'])
 
                 if any(set(ensemble) & set(existing) for existing in neuron_ensembles):
                     print("This ensemble shares neurons with a previous one. Try again.")

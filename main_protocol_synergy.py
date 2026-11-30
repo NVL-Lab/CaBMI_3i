@@ -21,7 +21,7 @@ from params.define_fb_audio_settings import get_fb_settings
 from baseline_acqnvs_3i import baseline_acqnvs_3i
 from plots.plot_neurons_baseline import plot_neurons_baseline
 from plots.plot_neurons_ensemble import plot_neurons_ensemble
-from rois.select_roi_data import get_neuron_ensemble, select_roi_data
+from rois.select_roi_data import get_neuron_ensembles #get_neuron_ensemble, select_roi_data
 from calibration.baseline2target import baseline2target
 from params.create_vector_random_stim import get_random_stim
 from bmi_acqnvs_3i import bmi_acqnvs_3i
@@ -118,62 +118,78 @@ def main():
 
         base_activity, task_set = baseline_acqnvs_3i(task_set, path_data, roi_data['roi_mask'])
 
-        sb_access.CloseSlide(slide_id, True) # slide_id should be the same as sb_access.GetTargetSlide()
-        s.close()
-        exit()
+        '''
+            Ensemble neuron data
+        '''
+        if confirm("Gather ROI info for BMI? [Y/y] "):
+            print("Plotting neurons...")
+        else:
+            print("Stopping...")
+            return
 
-    '''
-        Ensemble neuron data
-    '''
-    if confirm("Gather ROI info for BMI? [Y/y] "):
-        print("Plotting neurons...")
-    else:
-        print("Stopping...")
-        return
-
-    neuron_ensembles = []
-    while True:
-        if not task_set['expt']['calib']['load']:
-            plot_neurons_baseline(base_activity, None, None, roi_data['num_rois'])
-
-            for count in range(task_set['cb']['ensemble_count']):
-                print(f"Selecting neuron ensemble {count+1}")
-                ensemble = get_neuron_ensemble(roi_data['num_rois'], task_set['cb']['neurons_per_ensemble'])
-
-                if any(set(ensemble) & set(existing) for existing in neuron_ensembles):
-                    print("This ensemble shares neurons with a previous one. Try again.")
-                    neuron_ensembles = []
-                    continue
-                else:
-                    neuron_ensembles.append(ensemble)
-
-            if not neuron_ensembles:
+        neuron_ensembles = []
+        while True:
+            neuron_ensembles, frames_per_reward_range = get_neuron_ensembles(base_activity, roi_data, neuron_ensembles, task_set)
+            target_info, target_cal_all, fb_cal, strc_info = baseline2target(base_activity, roi_data,
+                                                                             neuron_ensembles[0],
+                                                                             neuron_ensembles[1],
+                                                                             frames_per_reward_range, task_set,
+                                                                             path_data['save_path'], fb_set)
+            cont = input("Are ROIs good for BMI? [Y/y] ")
+            if cont == "" or cont.lower() == "y":
+                print("Continuing...")
+                return neuron_ensembles
+            else:
+                print("Repeating...")
+                neuron_ensembles = []
                 continue
 
-            plot_neurons_ensemble(base_activity, neuron_ensembles[0] + neuron_ensembles[1], [1] * len(neuron_ensembles[0]) + [2] * len(neuron_ensembles[1]))
-            select_roi_data(roi_data, list(set(neuron_ensembles[0]) | set(neuron_ensembles[1])))
+        # neuron_ensembles = []
+        # while True:
+        #     if not task_set['expt']['calib']['load']:
+        #         plot_neurons_baseline(base_activity, None, None, roi_data['num_rois'])
+        #
+        #         for count in range(task_set['cb']['ensemble_count']):
+        #             print(f"Selecting neuron ensemble {count+1}")
+        #             ensemble = get_neuron_ensemble(roi_data['num_rois'], task_set['cb']['neurons_per_ensemble'])
+        #
+        #             if any(set(ensemble) & set(existing) for existing in neuron_ensembles):
+        #                 print("This ensemble shares neurons with a previous one. Try again.")
+        #                 neuron_ensembles = []
+        #                 continue
+        #             else:
+        #                 neuron_ensembles.append(ensemble)
+        #
+        #         if not neuron_ensembles:
+        #             continue
+        #
+        #         plot_neurons_ensemble(base_activity, neuron_ensembles[0] + neuron_ensembles[1], [1] * len(neuron_ensembles[0]) + [2] * len(neuron_ensembles[1]))
+        #         select_roi_data(roi_data, list(set(neuron_ensembles[0]) | set(neuron_ensembles[1])))
+        #
+        #         baseline_frame_rate = np.sum(~np.isnan(base_activity[0, :])) / task_set['cb']['baseline_len']  # task_set['im']['frame_rate']
+        #         sec_per_reward_range = np.array(task_set['cb']['sec_per_reward_range'])
+        #         frames_per_reward_range = sec_per_reward_range * baseline_frame_rate
+        #         print('Time (s) per reward range:')
+        #         print(sec_per_reward_range)
+        #         print('Frames per reward range:')
+        #         print(frames_per_reward_range)
+        #         print('Reward per frame range:')
+        #         print(1. / frames_per_reward_range)
+        #
+        #     target_info, target_cal_all, fb_cal, strc_info = baseline2target(base_activity, roi_data, neuron_ensembles[0], neuron_ensembles[1],
+        #                                                                      frames_per_reward_range, task_set,
+        #                                                                      path_data['save_path'], fb_set)
+        #     cont = input("Are ROIs good for BMI? [Y/y] ")
+        #     if cont == "" or cont.lower() == "y":
+        #         print("Continuing...")
+        #     else:
+        #         print("Repeating...")
+        #         neuron_ensembles = []
+        #         continue
 
-            baseline_frame_rate = np.sum(~np.isnan(base_activity[0, :])) / task_set['cb']['baseline_len']  # task_set['im']['frame_rate']
-            sec_per_reward_range = np.array(task_set['cb']['sec_per_reward_range'])
-            frames_per_reward_range = sec_per_reward_range * baseline_frame_rate
-            print('Time (s) per reward range:')
-            print(sec_per_reward_range)
-            print('Frames per reward range:')
-            print(frames_per_reward_range)
-            print('Reward per frame range:')
-            print(1. / frames_per_reward_range)
-
-        target_info, target_cal_all, fb_cal, strc_info = baseline2target(base_activity, roi_data, neuron_ensembles[0], neuron_ensembles[1],
-                                                                         frames_per_reward_range, task_set,
-                                                                         path_data['save_path'], fb_set)
-        cont = input("Are ROIs good for BMI? [Y/y] ")
-        if cont == "" or cont.lower() == "y":
-            print("Continuing...")
-        else:
-            print("Repeating...")
-            neuron_ensembles = []
-            continue
-
+        sb_access.CloseSlide(slide_id, True)  # slide_id should be the same as sb_access.GetTargetSlide()
+        s.close()
+        #exit()
     if isinstance(strc_info, np.lib.npyio.NpzFile):
         strc_mask = strc_info['strc_mask'].item()
     else:

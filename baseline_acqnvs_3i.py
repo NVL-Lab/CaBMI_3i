@@ -186,8 +186,7 @@ def baseline_acqnvs_3i_sbaccess(task_set, path_data, roi_mask, sb_access):
             _ = sb_access.ReadImagePlaneBuf(capture, 0, latest_tp, 0, channel_names.index(roi_channel),
                                             image_data[frame_counter])
 
-            unit_vals = get_roi(image_data[frame_counter], obtain_strc_mask_from_mask(roi_mask))
-            baseline_data[:, frame_counter] = unit_vals
+            baseline_data[:, frame_counter] = get_roi(image_data[frame_counter], obtain_strc_mask_from_mask(roi_mask))
 
             frame_counter += 1
             # print(f'*** Countdown: {frame_limit - frame_counter}')

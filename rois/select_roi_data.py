@@ -1,6 +1,9 @@
 import numpy as np
 import matplotlib.pyplot as plt
 
+from plots.plot_neurons_baseline import plot_neurons_baseline
+from plots.plot_neurons_ensemble import plot_neurons_ensemble
+
 def get_neuron_ensemble(neuron_max, count):
     while True:
         try:
@@ -72,3 +75,60 @@ def select_roi_data(roi_data, sel_idxs):
     plt.show()
 
     return roi_data_sel, sel_idxs
+
+def get_neuron_ensembles(base_activity, roi_data, neuron_ensembles, task_set):
+    ensemble_count = task_set['cb']['ensemble_count']
+    neurons_per_ensemble = task_set['cb']['neurons_per_ensemble']
+
+    plot_neurons_baseline(base_activity, None, None, roi_data['num_rois'])
+
+    neuron_ensembles = []
+    for attempt in range(100):
+        ensembles = []
+        overlap = False
+
+        for count in range(ensemble_count):
+            print(f"Selecting neuron ensemble {count + 1}")
+            ensemble = get_neuron_ensemble(
+                roi_data['num_rois'],
+                neurons_per_ensemble,
+            )
+
+            if any(set(ensemble) & set(existing) for existing in ensembles):
+                print("This ensemble shares neurons with a previous one. Please start again.")
+                overlap = True
+                break
+
+            ensembles.append(ensemble)
+
+        if not overlap:
+            neuron_ensembles = ensembles
+            break
+
+    if len(neuron_ensembles) != ensemble_count:
+        raise RuntimeError(
+            "Could not select non-overlapping neuron ensembles "
+            "within 100 attempts."
+        )
+
+    plot_neurons_ensemble(
+        base_activity,
+        neuron_ensembles[0] + neuron_ensembles[1],
+        [1] * len(neuron_ensembles[0]) + [2] * len(neuron_ensembles[1]),
+    )
+    select_roi_data(
+        roi_data,
+        list(set(neuron_ensembles[0]) | set(neuron_ensembles[1]))
+    )
+
+    baseline_frame_rate = np.sum(~np.isnan(base_activity[0, :])) / task_set['cb']['baseline_len']
+    sec_per_reward_range = np.array(task_set['cb']['sec_per_reward_range'])
+    frames_per_reward_range = sec_per_reward_range * baseline_frame_rate
+    print('Time (s) per reward range:')
+    print(sec_per_reward_range)
+    print('Frames per reward range:')
+    print(frames_per_reward_range)
+    print('Reward per frame range:')
+    print(1. / frames_per_reward_range)
+
+    return neuron_ensembles, frames_per_reward_range

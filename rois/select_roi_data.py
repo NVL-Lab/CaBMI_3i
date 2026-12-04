@@ -82,12 +82,21 @@ def get_neuron_ensembles(base_activity, roi_data, neuron_ensembles, task_set):
 
     plot_neurons_baseline(base_activity, None, None, roi_data['num_rois'])
 
-    neuron_ensembles = []
-    for attempt in range(100):
+    ensemble_count_diff = ensemble_count - len(neuron_ensembles)
+    for _ in range(100):
+        if ensemble_count_diff == 0:
+            print("No more ensembles to select.")
+            break
+        elif ensemble_count_diff < 0:
+            raise RuntimeError(
+                "More ensembles selected than required. "
+                "Please start again."
+            )
+
         ensembles = []
         overlap = False
 
-        for count in range(ensemble_count):
+        for count in range(ensemble_count_diff):
             print(f"Selecting neuron ensemble {count + 1}")
             ensemble = get_neuron_ensemble(
                 roi_data['num_rois'],

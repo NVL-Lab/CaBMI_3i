@@ -128,7 +128,7 @@ def main():
             return
 
         neuron_ensembles = []
-        while True:
+        for _ in range(100):
             neuron_ensembles, frames_per_reward_range = get_neuron_ensembles(base_activity, roi_data, neuron_ensembles, task_set)
             target_info, target_cal_all, fb_cal, strc_info = baseline2target(base_activity, roi_data,
                                                                              neuron_ensembles[0],

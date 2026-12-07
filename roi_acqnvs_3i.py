@@ -219,9 +219,9 @@ def get_roi_bg(task_set, path_data):
 def get_roi_bg_sbaccess(task_set, path_data, sb_access):
     frame_limit = int(np.ceil(task_set['im']['fs'] * task_set['im']['time_sec']))
     roi_channel = task_set['im']['roi_channel']
-    roi_channel_name = task_set['im']['roi_channel_name']
+    roi_channel_name = roi_channel.replace(' ', '').lower()
     roi_bg_path = path_data['save_path'] / f'roi_bg_{roi_channel_name}.npy'
-    save = task_set['im']['save']
+    save = task_set['expt']['baseline']['save']
 
     if task_set['im']['xy'] is not None:
         sb_access.SetHardwareComponentLocationMicrons(sb_access.MicroscopeHardwareComponent().XYZStage, *task_set['im']['xy'])

@@ -4,18 +4,19 @@ import matplotlib.pyplot as plt
 from plots.plot_neurons_baseline import plot_neurons_baseline
 from plots.plot_neurons_ensemble import plot_neurons_ensemble
 
-def get_neuron_ensemble(neuron_max, count):
+def get_neuron_ensemble(neuron_count, count):
+    # neuron ids may not be indexed from 0 to neuron_count-1, so we need to ensure that the user inputs valid indices
     while True:
         try:
             rois = list(map(int, input(
-                f"Enter {count} integers [0–{neuron_max}] separated by spaces: "
+                f"Enter {count} integers [0–{neuron_count - 1}] separated by spaces: "
             ).split()))
 
             if len(rois) != count:
                 print(f"Please enter exactly {count} integers.")
                 continue
 
-            if any(v < 0 or v > neuron_max for v in rois):
+            if any(v < 0 or v >= neuron_count for v in rois):
                 print("All neurons must be within the allowed range.")
                 continue
 
@@ -79,47 +80,26 @@ def select_roi_data(roi_data, sel_idxs):
 def get_neuron_ensembles(base_activity, roi_data, neuron_ensembles, task_set):
     ensemble_count = task_set['cb']['ensemble_count']
     neurons_per_ensemble = task_set['cb']['neurons_per_ensemble']
+    neuron_count = roi_data['num_rois']
 
-    plot_neurons_baseline(base_activity, None, None, roi_data['num_rois'])
+    if len(neuron_ensembles) > ensemble_count:
+        raise ValueError("More ensembles selected than required.")
 
-    ensemble_count_diff = ensemble_count - len(neuron_ensembles)
-    for _ in range(100):
-        if ensemble_count_diff == 0:
-            print("No more ensembles to select.")
-            break
-        elif ensemble_count_diff < 0:
-            raise RuntimeError(
-                "More ensembles selected than required. "
-                "Please start again."
-            )
+    plot_neurons_baseline(base_activity, None, None, neuron_count)
 
-        ensembles = []
-        overlap = False
+    while len(neuron_ensembles) < ensemble_count:
+        print(f"Selecting neuron ensemble {len(neuron_ensembles) + 1}")
+        ensemble = get_neuron_ensemble(neuron_count, neurons_per_ensemble)
+        if any(set(ensemble) & set(existing) for existing in neuron_ensembles):
+            print("Ensembles cannot share neurons.")
+            continue
+        neuron_ensembles.append(ensemble)
+        if len(neuron_ensembles) < ensemble_count:
+            print(f"{ensemble_count - len(neuron_ensembles)} more ensembles to select.")
 
-        for count in range(ensemble_count_diff):
-            print(f"Selecting neuron ensemble {count + 1}")
-            ensemble = get_neuron_ensemble(
-                roi_data['num_rois'],
-                neurons_per_ensemble,
-            )
+    print("All ensembles selected.")
 
-            if any(set(ensemble) & set(existing) for existing in ensembles):
-                print("This ensemble shares neurons with a previous one. Please start again.")
-                overlap = True
-                break
-
-            ensembles.append(ensemble)
-
-        if not overlap:
-            neuron_ensembles = ensembles
-            break
-
-    if len(neuron_ensembles) != ensemble_count:
-        raise RuntimeError(
-            "Could not select non-overlapping neuron ensembles "
-            "within 100 attempts."
-        )
-
+    # Assumes two, but can be modified for more ensembles if needed
     plot_neurons_ensemble(
         base_activity,
         neuron_ensembles[0] + neuron_ensembles[1],

@@ -32,6 +32,7 @@ def get_bmi_settings(fr: float = 38.0, res: Tuple[int, int] = (403, 390), rec: s
                 'save': True,
             },
             'behavior': {
+                'run': False,
                 'load': False,
                 'save': True,
             },

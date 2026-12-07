@@ -138,101 +138,58 @@ def main():
             cont = input("Are ROIs good for BMI? [Y/y] ")
             if cont == "" or cont.lower() == "y":
                 print("Continuing...")
-                return neuron_ensembles
             else:
                 print("Repeating...")
                 neuron_ensembles = []
                 continue
 
-        # neuron_ensembles = []
-        # while True:
-        #     if not task_set['expt']['calib']['load']:
-        #         plot_neurons_baseline(base_activity, None, None, roi_data['num_rois'])
-        #
-        #         for count in range(task_set['cb']['ensemble_count']):
-        #             print(f"Selecting neuron ensemble {count+1}")
-        #             ensemble = get_neuron_ensemble(roi_data['num_rois'], task_set['cb']['neurons_per_ensemble'])
-        #
-        #             if any(set(ensemble) & set(existing) for existing in neuron_ensembles):
-        #                 print("This ensemble shares neurons with a previous one. Try again.")
-        #                 neuron_ensembles = []
-        #                 continue
-        #             else:
-        #                 neuron_ensembles.append(ensemble)
-        #
-        #         if not neuron_ensembles:
-        #             continue
-        #
-        #         plot_neurons_ensemble(base_activity, neuron_ensembles[0] + neuron_ensembles[1], [1] * len(neuron_ensembles[0]) + [2] * len(neuron_ensembles[1]))
-        #         select_roi_data(roi_data, list(set(neuron_ensembles[0]) | set(neuron_ensembles[1])))
-        #
-        #         baseline_frame_rate = np.sum(~np.isnan(base_activity[0, :])) / task_set['cb']['baseline_len']  # task_set['im']['frame_rate']
-        #         sec_per_reward_range = np.array(task_set['cb']['sec_per_reward_range'])
-        #         frames_per_reward_range = sec_per_reward_range * baseline_frame_rate
-        #         print('Time (s) per reward range:')
-        #         print(sec_per_reward_range)
-        #         print('Frames per reward range:')
-        #         print(frames_per_reward_range)
-        #         print('Reward per frame range:')
-        #         print(1. / frames_per_reward_range)
-        #
-        #     target_info, target_cal_all, fb_cal, strc_info = baseline2target(base_activity, roi_data, neuron_ensembles[0], neuron_ensembles[1],
-        #                                                                      frames_per_reward_range, task_set,
-        #                                                                      path_data['save_path'], fb_set)
-        #     cont = input("Are ROIs good for BMI? [Y/y] ")
-        #     if cont == "" or cont.lower() == "y":
-        #         print("Continuing...")
-        #     else:
-        #         print("Repeating...")
-        #         neuron_ensembles = []
-        #         continue
+        if isinstance(strc_info, np.lib.npyio.NpzFile):
+            strc_mask = strc_info['strc_mask'].item()
+        else:
+            strc_mask = strc_info['strc_mask']
+
+        vector_stim, isi = get_random_stim(task_set['im']['frame_rate'], task_set['bmi_len']*task_set['im']['frame_rate'], task_set['rs']['ihsi_mean'], task_set['rs']['ihsi_range'], False)
+
+        seed_base = False
+        if not seed_base:
+            vector_stim += task_set['f0_win']
+
+        cont = input("Acquire BMI? [Y/y]")
+        if cont == "" or cont.lower() == "y":
+            print("Acquiring BMI...")
+        else:
+            print("Stopping...")
+            exit(0)
+
+        '''
+            BMI Acquisition
+        '''
+        # Test Feedback (FB)
+        if fb_set['fb_bool']:
+            print('Testing Feedback...')
+            play_tone(7000, 1)
+
+        # Close all plots and display the background image
+        plt.close('all')
+        '''
+        plt.figure()
+        #plt.imshow(roi_info['plot_images'][1]['im'])
+        #plt.title(roi_info['plot_images'][1]['label'])
+        plt.imshow(roi_info['plot_images']['scaled'])
+        plt.title('scaled')
+        plt.show()
+        '''
+
+        base_val_seed = np.ones(len(neuron_ensembles[0]) + len(neuron_ensembles[1])) * np.nan
+        bmi_data = bmi_acqnvs_3i(task_set, path_data, session_info['expt'], target_info, vector_stim,
+                                 0, [], fb_set['fb_bool'], fb_cal, strc_mask, a, base_val_seed)
+
+        if session_info['expt']['behavior']['run']:
+            check_motor_behavior(task_set, path_data, 3, session_info['expt'], False, False)
 
         sb_access.CloseSlide(slide_id, True)  # slide_id should be the same as sb_access.GetTargetSlide()
         s.close()
-        #exit()
-    if isinstance(strc_info, np.lib.npyio.NpzFile):
-        strc_mask = strc_info['strc_mask'].item()
-    else:
-        strc_mask = strc_info['strc_mask']
-
-    vector_stim, isi = get_random_stim(task_set['im']['frame_rate'], task_set['bmi_len']*task_set['im']['frame_rate'], task_set['rs']['ihsi_mean'], task_set['rs']['ihsi_range'], False)
-
-    seed_base = False
-    if not seed_base:
-        vector_stim += task_set['f0_win']
-
-    cont = input("Acquire BMI? [Y/y]")
-    if cont == "" or cont.lower() == "y":
-        print("Acquiring BMI...")
-    else:
-        print("Stopping...")
-        exit(0)
-    '''
-        BMI Acquisition
-    '''
-    motor_run = False
-    # Test Feedback (FB)
-    if fb_set['fb_bool']:
-        print('Testing Feedback...')
-        play_tone(7000, 1)
-
-    # Close all plots and display the background image
-    plt.close('all')
-    '''
-    plt.figure()
-    #plt.imshow(roi_info['plot_images'][1]['im'])
-    #plt.title(roi_info['plot_images'][1]['label'])
-    plt.imshow(roi_info['plot_images']['scaled'])
-    plt.title('scaled')
-    plt.show()
-    '''
-
-    base_val_seed = np.ones(len(neuron_ensembles[0]) + len(neuron_ensembles[1])) * np.nan
-    bmi_data = bmi_acqnvs_3i(task_set, path_data, exp_info['expt'], target_info, vector_stim,
-                             0, [], fb_set['fb_bool'], fb_cal, strc_mask, a, base_val_seed)
-
-    if motor_run:
-        check_motor_behavior(task_set, path_data, 3, exp_info['expt'], False, False)
+        # exit()
 
 if __name__ == "__main__":
     main()

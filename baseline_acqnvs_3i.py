@@ -53,7 +53,7 @@ def baseline_acqnvs_3i(task_set, path_data, roi_mask):
     roi_channel_name = roi_channel.replace(' ', '').lower()
     stream_name = f'baseline_online_{roi_channel_name}_stream'
 
-    save = task_set['expt']['']['save']
+    save = task_set['expt']['baseline']['save']
 
     frame_counter = 0
 
@@ -127,10 +127,9 @@ def baseline_acqnvs_3i(task_set, path_data, roi_mask):
 def baseline_acqnvs_3i_sbaccess(task_set, path_data, roi_mask, sb_access):
     frame_limit = int(np.ceil(task_set['im']['fs'] * task_set['im']['time_sec']))
     roi_channel = task_set['im']['roi_channel']
-    roi_channel_name = task_set['im']['roi_channel_name']
-    stream_name = f'baseline_online_{roi_channel_name}_stream'
+    stream_name = f"baseline_online_{task_set['im']['roi_channel_name']}_stream"
 
-    save = task_set['im']['save']
+    save = task_set['expt']['baseline']['save']
     frame_counter = 0
 
     if task_set['im']['xy'] is not None:
@@ -142,22 +141,22 @@ def baseline_acqnvs_3i_sbaccess(task_set, path_data, roi_mask, sb_access):
         # print(sb_access.GetSystemFluorDefs())
 
     # Make sure all is set!!!
-    print('STARTING RECORDING!!!')
+    print('RECORDING!!!')
     sb_access.FocusWindowStreamSetNumberFrames(task_set['im']['frames_to_average'])  # dont think it works
-    capture = sb_access.StartStreaming()
+    stream_id = sb_access.StartStreaming()
 
     try:
         # Assures that the streaming has started and that the first frame has been captured
         while True:
             res = sb_access.IsStreaming()
-            last_capture = sb_access.GetLastImageStreamed(capture)
+            last_capture = sb_access.GetLastImageStreamed(stream_id)
             if (res and last_capture >= 0):
                 break
 
         # Assures that the red channel is present in the capture
-        sb_channel_count = sb_access.GetNumChannels(capture)
+        sb_channel_count = sb_access.GetNumChannels(stream_id)
         channel_names = [
-            sb_access.GetChannelName(capture, channel_index)
+            sb_access.GetChannelName(stream_id, channel_index)
             for channel_index in range(sb_channel_count)
         ]
         if roi_channel not in channel_names:
@@ -167,8 +166,9 @@ def baseline_acqnvs_3i_sbaccess(task_set, path_data, roi_mask, sb_access):
             )
 
         # Creates a list of numpy arrays to store the image data for each channel
-        rows = sb_access.GetNumYRows(capture)
-        cols = sb_access.GetNumXColumns(capture)
+        capture = sb_access.GetNumLiveCaptures()-1
+        rows = task_set['res'][0]
+        cols = task_set['res'][1]
         image_data = np.empty((frame_limit, rows, cols), np.uint16)
         baseline_data = np.empty((int(np.max(roi_mask)), frame_limit, rows, cols), np.uint16) # review this line, it may be wrong
 
@@ -176,7 +176,7 @@ def baseline_acqnvs_3i_sbaccess(task_set, path_data, roi_mask, sb_access):
         # Assures that the number of frames captured matches the expected number of frames
         while temp_tp < frame_limit:
             # skips like 2 or 3 frames
-            latest_tp = sb_access.GetLastImageStreamed(capture)  # sb_access.GetNumTimepoints(capture)
+            latest_tp = sb_access.GetLastImageStreamed(stream_id)  # sb_access.GetNumTimepoints(capture)
 
             # Captures have to be sequential
             if latest_tp == temp_tp:
@@ -193,46 +193,18 @@ def baseline_acqnvs_3i_sbaccess(task_set, path_data, roi_mask, sb_access):
             # print(f'*** Countdown: {frame_limit - frame_counter}')
             # print(f'Elapsed time: {sb_access.GetElapsedTime(capture, latest_tp)} msec')  # This is just to ensure that the elapsed time is being updated
     finally:
-        if sb_access.IsStreaming():
-            sb_access.StopStreaming()
-        if sb_access.GetIsSlideModified(capture):
-            # If the slide has been modified, save the image data
-            sb_access.SetImageName(capture, stream_name) # *.imgr
-            # stream_dir = path_data['sldy_path'] / f'{path_data["sldy_name"]}.dir'
-            # stream_matches = list(stream_dir.glob(f'{stream_name}*.imgdir'))
-            # if not stream_matches:
-            #     raise FileNotFoundError(
-            #         f"No stream directory matching '{stream_name}*.imgdir' in {stream_dir}"
-            #     )
-            # stream_path = (
-            #         max(stream_matches, key=lambda path: path.stat().st_mtime)
-            #         / 'ImageData_Ch0_TP0000000.npy'
-            # )
-            # image_data = np.load(stream_path)
+        sb_access.StopStreaming()
+        if sb_access.GetIsSlideModified(stream_id):
             sb_access.SaveSlide(task_set['slide_id'])
             if save:
                 np.save(path_data['save_path'] / f'{stream_name}.npy', baseline_data, allow_pickle=True)
 
     print("Streamed successfully!")
     print(baseline_data)
-    width, height, um_per_pixel, camera_name, result = sb_access.GetCameraProperties(-1)
-
-    print("Properties of acquisition:")
-    print("Camera Name: ", camera_name)
-    print(f"Camera Resolution: ({width},{height})")
-    print("Microns per pixel: ", um_per_pixel)
-
-    # Crashes slidebook
-    '''
-    print("Lens Name: ", sb_access.GetLensName(capture))
-    print("Magnification: ", sb_access.GetMagnification(capture))
 
     n = sb_access.GetNumTimepoints(capture)
-    fps = (n-1) / ((sb_access.GetElapsedTime(capture, n - 1) - sb_access.GetElapsedTime(capture, 0))/1000.0)
+    fps = (n - 1) / ((sb_access.GetElapsedTime(capture, n - 1) - sb_access.GetElapsedTime(capture, 0)) / 1000.0)
     print("Frame rate: ", fps)
-    '''
-    task_set['im']['capture'] = capture
-    task_set['im']['shape'] = baseline_data.shape
 
     print('Finished baseline acquisition')
     play_tone(7000, 1)

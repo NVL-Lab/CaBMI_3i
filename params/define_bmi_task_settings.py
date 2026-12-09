@@ -51,6 +51,7 @@ def get_bmi_settings(fr: float = 38.0, res: Tuple[int, int] = (403, 390), rec: s
             #    'recording_chan': rec # Standard, but subject to change based on microscope operation
             #}
             'roi_channel': rec,
+            'roi_channel_name': rec.replace(' ', '').lower(),
             'save': save,
             'xy': None,          # Position of XY if known
             'z': None,           # Position of Z if known

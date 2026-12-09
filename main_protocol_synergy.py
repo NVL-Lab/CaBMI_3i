@@ -18,7 +18,7 @@ from params.define_session_path import get_session_info
 from params.define_bmi_task_settings import get_bmi_settings
 from params.define_fb_audio_settings import get_fb_settings
 
-from baseline_acqnvs_3i import baseline_acqnvs_3i
+from baseline_acqnvs_3i import baseline_acqnvs_3i, baseline_acqnvs_3i_sbaccess
 from plots.plot_neurons_baseline import plot_neurons_baseline
 from plots.plot_neurons_ensemble import plot_neurons_ensemble
 from rois.select_roi_data import get_neuron_ensembles #get_neuron_ensemble, select_roi_data
@@ -55,12 +55,14 @@ def main():
     save_path = Path(session_info['base_dir']) / session_info['project'] / session_info['animal'] / session_info['session']
     path_data = {
         'save_path': save_path.expanduser().resolve(),
-        'sldy_path': save_path / 'slidebook'
+        'sb_path': save_path / 'slidebook',
+        'sldy_path': save_path / 'slidebook' / f"{session_info['sldy_name']}.sldy",
+        'sldy_dir': save_path / 'slidebook' / f"{session_info['sldy_name']}.dir",
     }
 
     # Creating save directory if it does not exist
     if task_set['save']:
-        path_data['sldy_path'].mkdir(parents=True, exist_ok=True)
+        path_data['sb_path'].mkdir(parents=True, exist_ok=True)
     print('\nData Paths:\n', path_data, '\n')
 
     # Should create new slides per different day of experiment per mouse
@@ -72,7 +74,8 @@ def main():
         sb_access.SetTargetSlide(slide_id)
         sb_access.SaveAsSlide(
             slide_id,
-            str(path_data['sldy_path'] / session_info['sldy_name']) # access denied folder already exists
+            #str(path_data['sldy_path'] / session_info['sldy_name']) # access denied folder already exists
+            str(path_data['sldy_path'])
         )
 
         # Check if all hardware components are enabled. May only want to check for the components that are needed for the experiment
@@ -86,6 +89,14 @@ def main():
                 print(e)
             finally:
                 print(f"Enabled:  {'yes' if sb_access.GetIsHardwareComponentEnabled(component) else 'no'}\n")
+
+        width, height, um_per_pixel, camera_name, result = sb_access.GetCameraProperties(2)  # 1-6, 2 = resonant
+
+        task_set['res'] = [width, height]
+        print("Properties of acquisition:")
+        print("Camera Name: ", camera_name)
+        print(f"Camera Resolution: ", task_set['res'])
+        print("Microns per pixel: ", um_per_pixel)
 
         '''
             ROI Acquisition: roi_acqnvs_3i
@@ -116,7 +127,7 @@ def main():
         else:
             roi_data = roi_info['roi_data']
 
-        base_activity, task_set = baseline_acqnvs_3i(task_set, path_data, roi_data['roi_mask'])
+        base_activity, task_set = baseline_acqnvs_3i_sbaccess(task_set, path_data, roi_data['roi_mask'], sb_access)
 
         '''
             Ensemble neuron data

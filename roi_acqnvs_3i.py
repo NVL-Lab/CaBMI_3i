@@ -219,9 +219,8 @@ def get_roi_bg(task_set, path_data):
 def get_roi_bg_sbaccess(task_set, path_data, sb_access):
     frame_limit = int(np.ceil(task_set['im']['fs'] * task_set['im']['time_sec']))
     roi_channel = task_set['im']['roi_channel']
-    roi_channel_name = roi_channel.replace(' ', '').lower()
-    roi_bg_path = path_data['save_path'] / f'roi_bg_{roi_channel_name}.npy'
-    save = task_set['expt']['baseline']['save']
+    roi_bg_path = path_data['save_path'] / f"roi_bg_{task_set['im']['roi_channel_name']}.npy"
+    save = task_set['expt']['bg']['save']
 
     if task_set['im']['xy'] is not None:
         sb_access.SetHardwareComponentLocationMicrons(sb_access.MicroscopeHardwareComponent().XYZStage, *task_set['im']['xy'])
@@ -230,23 +229,23 @@ def get_roi_bg_sbaccess(task_set, path_data, sb_access):
         #print(sb_access.GetSystemFluorDefs())
 
     # Make sure all is set!!!
-    print('STARTING RECORDING!!!')
-    sb_access.FocusWindowStreamSetNumberFrames(task_set['im']['frames_to_average']) # dont think it works
-    capture = sb_access.StartStreaming()
+    print('RECORDING!!!')
+    sb_access.FocusWindowStreamSetNumberFrames(task_set['im']['frames_to_average']) # dont think it works or may not be the right function
+    stream_id = sb_access.StartStreaming()
     tp_index = 0
 
     try:
         # Assures that the streaming has started and that the first frame has been captured
         while True:
             res = sb_access.IsStreaming()
-            last_capture = sb_access.GetLastImageStreamed(capture)
+            last_capture = sb_access.GetLastImageStreamed(stream_id)
             if (res and last_capture >= 0):
                 break
 
         # Assures that the red channel is present in the capture
-        sb_channel_count = sb_access.GetNumChannels(capture)
+        sb_channel_count = sb_access.GetNumChannels(stream_id)
         channel_names = [
-            sb_access.GetChannelName(capture, channel_index)
+            sb_access.GetChannelName(stream_id, channel_index)
             for channel_index in range(sb_channel_count)
         ]
         if roi_channel not in channel_names:
@@ -257,19 +256,18 @@ def get_roi_bg_sbaccess(task_set, path_data, sb_access):
 
         # Assures that the number of frames captured matches the expected number of frames
         while tp_index < frame_limit:
-            tp_index = sb_access.GetLastImageStreamed(capture)
+            tp_index = sb_access.GetLastImageStreamed(stream_id)
 
     finally:
-        if sb_access.IsStreaming():
-            sb_access.StopStreaming()
-        if sb_access.GetIsSlideModified(capture):
-            stream_name = f'roi_bg_{roi_channel_name}_stream'
-            sb_access.SetImageName(capture, stream_name)  # roi_bg_rstream*.imgr
-            stream_dir = path_data['sldy_path'] / f'{path_data["sldy_name"]}.dir'
-            stream_matches = list(stream_dir.glob(f'{stream_name}*.imgdir'))
+        sb_access.StopStreaming()
+        if sb_access.GetIsSlideModified(stream_id):
+            stream_name = 'Streamtodisk'
+            #stream_name = f'roi_bg_{roi_channel_name}_stream'
+            #sb_access.SetImageName(capture_count - 1, stream_name)  # apperantly invalid in synergy
+            stream_matches = list(path_data['sldy_dir'].glob(f'{stream_name}*.imgdir'))
             if not stream_matches:
                 raise FileNotFoundError(
-                    f"No stream directory matching '{stream_name}*.imgdir' in {stream_dir}"
+                    f"No stream directory matching '{stream_name}*.imgdir' in {path_data['sldy_dir']}"
                 )
             stream_path = (
                     max(stream_matches, key=lambda path: path.stat().st_mtime)
@@ -280,25 +278,18 @@ def get_roi_bg_sbaccess(task_set, path_data, sb_access):
             if save:
                 np.save(roi_bg_path, image_data, allow_pickle=True)
 
+            task_set['im']['shape'] = image_data.shape
+
     print("Streamed successfully!")
-    width, height, um_per_pixel, camera_name, result = sb_access.GetCameraProperties(-1)
 
-    print("Properties of acquisition:")
-    print("Camera Name: ", camera_name)
-    print(f"Camera Resolution: ({width},{height})")
-    print("Microns per pixel: ", um_per_pixel)
-
-    # Crashes slidebook
-    '''
+    # Put this into a function
+    capture = sb_access.GetNumCaptures() - 1
     print("Lens Name: ", sb_access.GetLensName(capture))
     print("Magnification: ", sb_access.GetMagnification(capture))
-    
+
     n = sb_access.GetNumTimepoints(capture)
     fps = (n-1) / ((sb_access.GetElapsedTime(capture, n - 1) - sb_access.GetElapsedTime(capture, 0))/1000.0)
     print("Frame rate: ", fps)
-    '''
-    task_set['im']['capture'] = capture
-    task_set['im']['shape'] = image_data.shape
 
     return image_data, task_set
 
@@ -338,7 +329,7 @@ def get_roi_data(image_data, path_data, task_set, plot=False):
     print('----------------------------------------')
     roi_mask = get_roi_mask(im_bg, path_data['save_path']) # must save suite2p files
     roi_chan_data = [{}]
-    roi_data = label_mask2roi_data_single_channel(im_bg, roi_mask, roi_chan_data, task_set['im']['chan_data']['recording_chan'])
+    roi_data = label_mask2roi_data_single_channel(im_bg, roi_mask, roi_chan_data, task_set['im']['roi_channel'])
 
     # See ROI if needed
     if plot:

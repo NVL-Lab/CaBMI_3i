@@ -170,7 +170,7 @@ def baseline_acqnvs_3i_sbaccess(task_set, path_data, roi_mask, sb_access):
         rows = task_set['res'][0]
         cols = task_set['res'][1]
         image_data = np.empty((frame_limit, rows, cols), np.uint16)
-        baseline_data = np.empty((int(np.max(roi_mask)), frame_limit, rows, cols), np.uint16) # review this line, it may be wrong
+        base_activity = np.empty((int(np.max(roi_mask)), frame_limit), np.uint16) # review this line, it may be wrong
 
         temp_tp = 0
         # Assures that the number of frames captured matches the expected number of frames
@@ -187,20 +187,20 @@ def baseline_acqnvs_3i_sbaccess(task_set, path_data, roi_mask, sb_access):
             _ = sb_access.ReadImagePlaneBuf(capture, 0, latest_tp, 0, channel_names.index(roi_channel),
                                             image_data[frame_counter])
 
-            baseline_data[:, frame_counter] = get_roi(image_data[frame_counter], obtain_strc_mask_from_mask(roi_mask))
+            base_activity[:, frame_counter] = get_roi(image_data[frame_counter], obtain_strc_mask_from_mask(roi_mask))
 
             frame_counter += 1
-            # print(f'*** Countdown: {frame_limit - frame_counter}')
-            # print(f'Elapsed time: {sb_access.GetElapsedTime(capture, latest_tp)} msec')  # This is just to ensure that the elapsed time is being updated
+            print(f'*** Countdown: {frame_limit - frame_counter}')
+            print(f'Elapsed time: {sb_access.GetElapsedTime(capture, latest_tp)} msec')  # This is just to ensure that the elapsed time is being updated
     finally:
         sb_access.StopStreaming()
         if sb_access.GetIsSlideModified(stream_id):
             sb_access.SaveSlide(task_set['slide_id'])
             if save:
-                np.save(path_data['save_path'] / f'{stream_name}.npy', baseline_data, allow_pickle=True)
+                np.save(path_data['save_path'] / f'{stream_name}.npy', base_activity, allow_pickle=True)
 
     print("Streamed successfully!")
-    print(baseline_data)
+    print(base_activity)
 
     n = sb_access.GetNumTimepoints(capture)
     fps = (n - 1) / ((sb_access.GetElapsedTime(capture, n - 1) - sb_access.GetElapsedTime(capture, 0)) / 1000.0)
@@ -208,4 +208,4 @@ def baseline_acqnvs_3i_sbaccess(task_set, path_data, roi_mask, sb_access):
 
     print('Finished baseline acquisition')
     play_tone(7000, 1)
-    return baseline_data, task_set
+    return base_activity, task_set

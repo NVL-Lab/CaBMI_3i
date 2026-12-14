@@ -193,7 +193,7 @@ def main():
 
         base_val_seed = np.ones(len(neuron_ensembles[0]) + len(neuron_ensembles[1])) * np.nan
         bmi_data = bmi_acqnvs_3i(task_set, path_data, session_info['expt'], target_info, vector_stim,
-                                 0, [], fb_set['fb_bool'], fb_cal, strc_mask, a, base_val_seed)
+                                 0, [], fb_set['fb_bool'], fb_cal, strc_mask, a, base_val_seed, sb_access)
 
         if session_info['expt']['behavior']['run']:
             check_motor_behavior(task_set, path_data, 3, session_info['expt'], False, False)

@@ -308,19 +308,26 @@ def bmi_acqnvs_3i(task_set, path_data, expt_str, bdata, vector_stim, debug_bool,
 
     return bmi_info
 
-def bmi_acqnvs_3i_sbaccess(task_set, path_data, expt_str, bdata, vector_stim, debug_bool, debug_input, fb_bool, fb_cal, strc_info, a, base_val: Optional[np.ndarray]=None, run=''):
+def bmi_acqnvs_3i_sbaccess(task_set, path_data, expt_str, bdata, vector_stim, debug_bool, debug_input, fb_bool, fb_cal, strc_info, a, base_val: Optional[np.ndarray]=None, sb_access):
     # base_val_seed are values to add to "initialize the baseline" instead of starting with ones or nans.
     # Save path
     frame_limit = int(np.ceil(task_set['bmi_len'] * task_set['im']['frame_rate']))
     relaxation_frames = round(task_set['relaxation_time'] * task_set['im']['frame_rate'])
     roi_channel = task_set['im']['roi_channel']
     roi_channel_name = roi_channel.replace(' ', '').lower()
-    stream_name = f'baseline_online_{roi_channel_name}_stream'
+    stream_name = f'bmi_online_{roi_channel_name}_stream'
 
     save = task_set['expt']['bmi']['save']
     frame_counter = 0
 
-    print('STARTING RECORDING!!!')
+    if task_set['im']['xy'] is not None:
+        sb_access.SetHardwareComponentLocationMicrons(sb_access.MicroscopeHardwareComponent().XYZStage,
+                                                      *task_set['im']['xy'])
+        sb_access.SetHardwareComponentLocationMicrons(sb_access.MicroscopeHardwareComponent().ZStage,
+                                                      *task_set['im']['z'])  # AuxZStage
+        sb_access.SetMagnification(task_set['im']['magnification'])
+        # print(sb_access.GetSystemFluorDefs())
+
     capture = -1
 
     bmi_data_path = path_data['save_path'] / f'bmi_online_{datetime.now().strftime("%y%m%dT%H%M%S")}.npz'
@@ -414,7 +421,7 @@ def bmi_acqnvs_3i_sbaccess(task_set, path_data, expt_str, bdata, vector_stim, de
     '''
     a.write(b'1')
 
-    print('STARTING RECORDING!!!')
+    print('RECORDING!!!')
     print('baseBuffer filling!...')
     # Upon termination (including interruption) of the following code, data will be saved
     with on_cleanup(bmi_data_path, bmi_info, task_set):

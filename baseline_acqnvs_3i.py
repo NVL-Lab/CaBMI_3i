@@ -51,7 +51,7 @@ def baseline_acqnvs_3i(task_set, path_data, roi_mask):
     frame_limit = int(np.ceil(task_set['im']['fs'] * task_set['im']['time_sec']))
     roi_channel = task_set['im']['roi_channel']
     roi_channel_name = roi_channel.replace(' ', '').lower()
-    stream_name = f'baseline_online_{roi_channel_name}_stream'
+    stream_name = f'baseline_online_{roi_channel_name}_stream_{datetime.now().strftime("%y%m%dt%H%M%S")}'
 
     save = task_set['expt']['baseline']['save']
 
@@ -127,7 +127,7 @@ def baseline_acqnvs_3i(task_set, path_data, roi_mask):
 def baseline_acqnvs_3i_sbaccess(task_set, path_data, roi_mask, sb_access):
     frame_limit = int(np.ceil(task_set['im']['fs'] * task_set['im']['time_sec']))
     roi_channel = task_set['im']['roi_channel']
-    stream_name = f"baseline_online_{task_set['im']['roi_channel_name']}_stream"
+    stream_name = f'baseline_online_{datetime.now().strftime("%y%m%dt%H%M%S")}'
 
     save = task_set['expt']['baseline']['save']
     frame_counter = 0

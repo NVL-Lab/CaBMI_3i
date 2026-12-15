@@ -305,17 +305,16 @@ def bmi_acqnvs_3i(task_set, path_data, expt_str, bdata, vector_stim, debug_bool,
 
             data = move_frame(data, task_set, start_time, frame_interval)
             counter_same = 0
+        bmi_info = {'data': data, 'bdata': bdata}
 
     return bmi_info
 
-def bmi_acqnvs_3i_sbaccess(task_set, path_data, expt_str, bdata, vector_stim, debug_bool, debug_input, fb_bool, fb_cal, strc_info, a, base_val: Optional[np.ndarray]=None, sb_access):
+def bmi_acqnvs_3i_sbaccess(task_set, path_data, expt_str, bdata, vector_stim, debug_bool, debug_input, fb_bool, fb_cal, strc_info, a, sb_access, base_val: Optional[np.ndarray]=None):
     # base_val_seed are values to add to "initialize the baseline" instead of starting with ones or nans.
     # Save path
     frame_limit = int(np.ceil(task_set['bmi_len'] * task_set['im']['frame_rate']))
     relaxation_frames = round(task_set['relaxation_time'] * task_set['im']['frame_rate'])
     roi_channel = task_set['im']['roi_channel']
-    roi_channel_name = roi_channel.replace(' ', '').lower()
-    stream_name = f'bmi_online_{roi_channel_name}_stream'
 
     save = task_set['expt']['bmi']['save']
     frame_counter = 0
@@ -328,15 +327,10 @@ def bmi_acqnvs_3i_sbaccess(task_set, path_data, expt_str, bdata, vector_stim, de
         sb_access.SetMagnification(task_set['im']['magnification'])
         # print(sb_access.GetSystemFluorDefs())
 
-    capture = -1
-
-    bmi_data_path = path_data['save_path'] / f'bmi_online_{datetime.now().strftime("%y%m%dT%H%M%S")}.npz'
-
     # Load flag configuration file
     flags = get_flags()[expt_str]
 
     # Values of parameters in frames
-
     back2base = 1/2*bdata['t1']
 
     # ** ** ** ** ** ** ** ** ** ** ** ** ** ** ** ** ** ** ** ** ** ** ** ** ** ** ** ** ** ** ** ** ** ** *
@@ -346,7 +340,8 @@ def bmi_acqnvs_3i_sbaccess(task_set, path_data, expt_str, bdata, vector_stim, de
     number_neurons = len(bdata['e_id'])
 
     # Pre-allocating arrays
-    fbuffer = np.full((number_neurons, task_set['dff_win']), np.nan, dtype=np.float64)
+    #fbuffer = np.full((number_neurons, task_set['dff_win']), np.nan, dtype=np.float64)
+    fbuffer = np.empty((number_neurons, task_set['dff_win']), np.uint16)
 
     data = {
         'self_hits'     : np.zeros(frame_limit, dtype=np.float64),
@@ -359,8 +354,10 @@ def bmi_acqnvs_3i_sbaccess(task_set, path_data, expt_str, bdata, vector_stim, de
         'fb_freq'       : np.full(frame_limit, np.nan, dtype=np.float64),
         'time_vector'   : np.full(frame_limit, np.nan, dtype=np.float64),
 
-        'bmi_act'       : np.full((number_neurons, frame_limit), np.nan, dtype=np.float64),
-        'base_vector'   : np.full((number_neurons, frame_limit), np.nan, dtype=np.float64),
+        #'bmi_act'       : np.full((number_neurons, frame_limit), np.nan, dtype=np.float64),
+        'bmi_act'       : np.empty((number_neurons, frame_limit), np.uint16),
+        #'base_vector'   : np.full((number_neurons, frame_limit), np.nan, dtype=np.float64),
+        'base_vector'   : np.empty((number_neurons, frame_limit), np.uint16),
 
         # Debug, TODO: Remove after debugging
         'vector_stim'   : vector_stim,
@@ -394,24 +391,7 @@ def bmi_acqnvs_3i_sbaccess(task_set, path_data, expt_str, bdata, vector_stim, de
 
     base_buffer_full = False
 
-    channel = task_set['im']['chan_data']['recording_chan']
-    data['frame'] = 0 #1
-    counter_same = 0
-    temp_time_point = 0
     frame_interval = 1 / (task_set['im']['frame_rate'] * 1.2)
-    plane_count = sb_file_reader.GetNumZPlanes(capture)
-    z_plane = int(plane_count / 2)
-    bmi_info = {}
-
-    # save_files_3i(path_data['save_path'], pl = None, expt_str)
-    '''
-    if task_set['save']:
-        save_path_expt = path_data['save_path'] / 'im' / expt_str
-        save_path_expt.mkdir(parents=True, exist_ok=True)
-        strc_mask = np.load(path_data['save_path'] / 'strc_info.npz', allow_pickle=True)['strc_mask'] ##.item()
-    else:
-        strc_mask = strc_info['strc_mask']
-    '''
 
     # Give random reward to trigger the jetball
     '''
@@ -422,43 +402,68 @@ def bmi_acqnvs_3i_sbaccess(task_set, path_data, expt_str, bdata, vector_stim, de
     a.write(b'1')
 
     print('RECORDING!!!')
-    print('baseBuffer filling!...')
-    # Upon termination (including interruption) of the following code, data will be saved
-    with on_cleanup(bmi_data_path, bmi_info, task_set):
-        while counter_same < 1000 and data['frame'] < frame_limit:
-            sb_file_reader.Refresh(capture)  # Takes ~4ms
-            curr_time_point = sb_file_reader.GetNumTimepoints(capture)
+    #print('baseBuffer filling!...')
+    sb_access.FocusWindowStreamSetNumberFrames(task_set['im']['frames_to_average'])  # dont think it works
+    stream_id = sb_access.StartStreaming()
+    npz_name = f'bmi_online_{datetime.now().strftime("%y%m%dt%H%M%S")}'
 
-            print(f'*** Time Point: {curr_time_point}')
-            start_time = 0 # Check just in case
+    try:
+        # Assures that the streaming has started and that the first frame has been captured
+        while True:
+            res = sb_access.IsStreaming()
+            last_capture = sb_access.GetLastImageStreamed(stream_id)
+            if (res and last_capture >= 0):
+                break
 
-            # capture (0-n), position ( not montage = 0), timepoint, zplane num, channel, True for 2d array return
-            image = sb_file_reader.ReadImagePlaneBuf(capture, 0, curr_time_point - 1, z_plane,
-                                                     task_set['im']['chan_data'][channel],
-                                                     True)
+        # Assures that the red channel is present in the capture
+        sb_channel_count = sb_access.GetNumChannels(stream_id)
+        channel_names = [
+            sb_access.GetChannelName(stream_id, channel_index)
+            for channel_index in range(sb_channel_count)
+        ]
+        if roi_channel not in channel_names:
+            raise RuntimeError(
+                f"'{roi_channel}' not found in SlideBook capture; "
+                f"Available channels: {channel_names}"
+            )
 
-            # Code will only run when in current time point
-            if curr_time_point == temp_time_point: #  and curr_time_point <= non_buffer_update_counter
-                counter_same += 1
+        # Creates a list of numpy arrays to store the image data for each channel
+        capture = sb_access.GetNumLiveCaptures()-1
+        image_data = np.empty((frame_limit, task_set['res'][0], task_set['res'][1]), np.uint16)
+
+        data['frame'] = 0  # 1
+        temp_tp = 0
+        # Assures that the number of frames captured matches the expected number of frames
+        while temp_tp < frame_limit:
+            start_time = 0  # Check just in case
+            # skips like 2 or 3 frames
+            latest_tp = sb_access.GetLastImageStreamed(stream_id)  # sb_access.GetNumTimepoints(capture)
+
+            # Captures have to be sequential
+            if latest_tp == temp_tp:
                 continue
 
             if non_buffer_update_counter < init_frame_base:
                 non_buffer_update_counter += 1
                 data = move_frame(data, task_set, start_time, frame_interval)
-                counter_same = 0
                 continue
 
-            temp_time_point = curr_time_point
-            print(f'*** Frames captured: {data["frame"]+1}')
+            temp_tp = latest_tp
+
+            _ = sb_access.ReadImagePlaneBuf(capture, 0, latest_tp, 0, channel_names.index(roi_channel),
+                                            image_data[frame_counter])
+
+            print(f'*** Frames captured: {data["frame"] + 1}')
             start_time = time.perf_counter()
 
             print('Extracting ROI Mask...')
-            unit_vals = get_roi(image, strc_info['strc_mask'])  # obtain roi values
+            unit_vals = get_roi(image_data[frame_counter], strc_info['strc_mask'])
             data['bmi_act'][:, data['frame']] = unit_vals
 
             fbuffer[:, :-1] = fbuffer[:, 1:]
             fbuffer[:, -1] = unit_vals
 
+            frame_counter += 1
             print('Calculating Baseline Buffer...')
             if not base_buffer_full:
                 if data['frame'] == init_frame_base:
@@ -467,9 +472,9 @@ def bmi_acqnvs_3i_sbaccess(task_set, path_data, expt_str, bdata, vector_stim, de
                         print('baseBuffer seeded!')
                     else:
                         base_val = np.ones(number_neurons, dtype=np.float64) * unit_vals / task_set['f0_win']
-                elif data['frame'] < (init_frame_base+task_set['f0_win']):
+                elif data['frame'] < (init_frame_base + task_set['f0_win']):
                     base_val += unit_vals / task_set['f0_win']
-                elif data['frame'] == (init_frame_base+task_set['f0_win']):
+                elif data['frame'] == (init_frame_base + task_set['f0_win']):
                     base_val += unit_vals / task_set['f0_win']
                     base_buffer_full = True
                     print('baseBuffer FULL!')
@@ -489,11 +494,11 @@ def bmi_acqnvs_3i_sbaccess(task_set, path_data, expt_str, bdata, vector_stim, de
                 print(f'Cursor: {cursor_i}')
                 data['cursor'][data['frame']] = cursor_i
 
-                fb_freq_i = cursor2audio(cursor_i, fb_cal, fb_cal['settings']) #fb_cal['settings'].item()
+                fb_freq_i = cursor2audio(cursor_i, fb_cal, fb_cal['settings'])  # fb_cal['settings'].item()
                 data['fb_freq'][data['frame']] = fb_freq_i
 
                 if fb_bool:
-                    #play_tone(fb_freq_i, fb_cal['settings']['arduino']['duration'])
+                    # play_tone(fb_freq_i, fb_cal['settings']['arduino']['duration'])
                     print('TONE PLAYED!')
 
                 if buffer_update_counter == 0:
@@ -522,7 +527,8 @@ def bmi_acqnvs_3i_sbaccess(task_set, path_data, expt_str, bdata, vector_stim, de
                                     deliver_stim = 1
                                     data['self_target_dr_stim_counter'] += 1
                                     data['self_dr_stim'][data['frame']] = 1
-                                    print(f'Trial: {data["trial_counter"]}, DR STIMS: {data["self_target_dr_stim_counter"]}')
+                                    print(
+                                        f'Trial: {data["trial_counter"]}, DR STIMS: {data["self_target_dr_stim_counter"]}')
                                 if flags['water']:
                                     deliver_water = 1
                                     data['water_counter'] += 1
@@ -547,7 +553,7 @@ def bmi_acqnvs_3i_sbaccess(task_set, path_data, expt_str, bdata, vector_stim, de
 
             # TODO: get water delivery setup
             if deliver_water:
-                #play_tone(9000, 1)
+                # play_tone(9000, 1)
                 '''
                 a.write_digital("D9", 1)
                 time.sleep(1)
@@ -560,8 +566,8 @@ def bmi_acqnvs_3i_sbaccess(task_set, path_data, expt_str, bdata, vector_stim, de
             if deliver_stim:
                 if task_set['delay_flag']:
                     time.sleep(task_set['delay_time'])
-                #play_tone(5000, 0.2)
-                #play_tone(3000, 1)
+                # play_tone(5000, 0.2)
+                # play_tone(3000, 1)
                 '''
                 a.write_digital("D5", 1)
                 time.sleep(0.2)
@@ -574,8 +580,16 @@ def bmi_acqnvs_3i_sbaccess(task_set, path_data, expt_str, bdata, vector_stim, de
                 print('stim delivered!')
 
             data = move_frame(data, task_set, start_time, frame_interval)
-            counter_same = 0
+
+            print(f'*** Countdown: {frame_limit - frame_counter}')
+            print(f'Elapsed time: {sb_access.GetElapsedTime(capture, latest_tp)} msec')  # This is just to ensure that the elapsed time is being updated
+    finally:
+        sb_access.StopStreaming()
+        bmi_info = {'data': data, 'bdata': bdata}
+        if sb_access.GetIsSlideModified(stream_id):
+            sb_access.SaveSlide(task_set['slide_id'])
+            if save:
+                np.savez_compressed(path_data['save_path'] / f'{npz_name}.npz', **bmi_info)
 
     task_set['bmi_frames'] = frame_limit
-
     return bmi_info

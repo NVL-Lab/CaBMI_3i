@@ -220,7 +220,6 @@ def get_roi_bg(task_set, path_data):
 def get_roi_bg_sbaccess(task_set, path_data, sb_access):
     frame_limit = int(np.ceil(task_set['im']['fs'] * task_set['im']['time_sec']))
     roi_channel = task_set['im']['roi_channel']
-    stream_name = f'roi_bg_{datetime.now().strftime("%y%m%dt%H%M%S")}'
     save = task_set['expt']['bg']['save']
 
     if task_set['im']['xy'] is not None:
@@ -233,7 +232,7 @@ def get_roi_bg_sbaccess(task_set, path_data, sb_access):
     print('RECORDING!!!')
     sb_access.FocusWindowStreamSetNumberFrames(task_set['im']['frames_to_average']) # dont think it works or may not be the right function
     stream_id = sb_access.StartStreaming()
-    tp_index = 0
+    npy_name = f'roi_bg_{datetime.now().strftime("%y%m%dt%H%M%S")}'
 
     try:
         # Assures that the streaming has started and that the first frame has been captured
@@ -256,6 +255,7 @@ def get_roi_bg_sbaccess(task_set, path_data, sb_access):
             )
 
         # Assures that the number of frames captured matches the expected number of frames
+        tp_index = 0
         while tp_index < frame_limit:
             tp_index = sb_access.GetLastImageStreamed(stream_id)
 
@@ -277,7 +277,7 @@ def get_roi_bg_sbaccess(task_set, path_data, sb_access):
             image_data = np.load(stream_path)
             sb_access.SaveSlide(task_set['slide_id'])
             if save:
-                np.save(path_data['save_path'] / f'{stream_name}.npy', image_data, allow_pickle=True)
+                np.save(path_data['save_path'] / f'{npy_name}.npy', image_data, allow_pickle=True)
 
             task_set['im']['shape'] = image_data.shape
 

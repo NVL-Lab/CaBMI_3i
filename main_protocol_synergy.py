@@ -24,7 +24,7 @@ from plots.plot_neurons_ensemble import plot_neurons_ensemble
 from rois.select_roi_data import get_neuron_ensembles #get_neuron_ensemble, select_roi_data
 from calibration.baseline2target import baseline2target
 from params.create_vector_random_stim import get_random_stim
-from bmi_acqnvs_3i import bmi_acqnvs_3i
+from bmi_acqnvs_3i import bmi_acqnvs_3i_sbaccess
 
 from check_motor_behavior import check_motor_behavior
 
@@ -74,7 +74,6 @@ def main():
         sb_access.SetTargetSlide(slide_id)
         sb_access.SaveAsSlide(
             slide_id,
-            #str(path_data['sldy_path'] / session_info['sldy_name']) # access denied folder already exists
             str(path_data['sldy_path'])
         )
 
@@ -192,8 +191,8 @@ def main():
         '''
 
         base_val_seed = np.ones(len(neuron_ensembles[0]) + len(neuron_ensembles[1])) * np.nan
-        bmi_data = bmi_acqnvs_3i(task_set, path_data, session_info['expt'], target_info, vector_stim,
-                                 0, [], fb_set['fb_bool'], fb_cal, strc_mask, a, base_val_seed, sb_access)
+        _ = bmi_acqnvs_3i_sbaccess(task_set, path_data, session_info['expt'], target_info, vector_stim,
+                                 0, [], fb_set['fb_bool'], fb_cal, strc_mask, a, sb_access, base_val_seed)
 
         if session_info['expt']['behavior']['run']:
             check_motor_behavior(task_set, path_data, 3, session_info['expt'], False, False)

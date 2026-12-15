@@ -127,7 +127,6 @@ def baseline_acqnvs_3i(task_set, path_data, roi_mask):
 def baseline_acqnvs_3i_sbaccess(task_set, path_data, roi_mask, sb_access):
     frame_limit = int(np.ceil(task_set['im']['fs'] * task_set['im']['time_sec']))
     roi_channel = task_set['im']['roi_channel']
-    stream_name = f'baseline_online_{datetime.now().strftime("%y%m%dt%H%M%S")}'
 
     save = task_set['expt']['baseline']['save']
     frame_counter = 0
@@ -144,6 +143,7 @@ def baseline_acqnvs_3i_sbaccess(task_set, path_data, roi_mask, sb_access):
     print('RECORDING!!!')
     sb_access.FocusWindowStreamSetNumberFrames(task_set['im']['frames_to_average'])  # dont think it works
     stream_id = sb_access.StartStreaming()
+    npy_name = f'baseline_online_{datetime.now().strftime("%y%m%dt%H%M%S")}'
 
     try:
         # Assures that the streaming has started and that the first frame has been captured
@@ -167,9 +167,7 @@ def baseline_acqnvs_3i_sbaccess(task_set, path_data, roi_mask, sb_access):
 
         # Creates a list of numpy arrays to store the image data for each channel
         capture = sb_access.GetNumLiveCaptures()-1
-        rows = task_set['res'][0]
-        cols = task_set['res'][1]
-        image_data = np.empty((frame_limit, rows, cols), np.uint16)
+        image_data = np.empty((frame_limit, task_set['res'][0], task_set['res'][1]), np.uint16)
         base_activity = np.empty((int(np.max(roi_mask)), frame_limit), np.uint16) # review this line, it may be wrong
 
         temp_tp = 0
@@ -197,7 +195,7 @@ def baseline_acqnvs_3i_sbaccess(task_set, path_data, roi_mask, sb_access):
         if sb_access.GetIsSlideModified(stream_id):
             sb_access.SaveSlide(task_set['slide_id'])
             if save:
-                np.save(path_data['save_path'] / f'{stream_name}.npy', base_activity, allow_pickle=True)
+                np.save(path_data['save_path'] / f'{npy_name}.npy', base_activity, allow_pickle=True)
 
     print("Streamed successfully!")
     print(base_activity)

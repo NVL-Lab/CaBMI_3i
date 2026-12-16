@@ -115,7 +115,7 @@ def main():
         '''
             Baseline Acquisition: baseline_acqnvs_3i
         '''
-        if confirm("Acquire baseline? [Y/y] "):
+        if confirm("Acquire baseline? [Y/n] "):
             print("Acquiring baseline...")
         else:
             print("Stopping...")
@@ -131,7 +131,7 @@ def main():
         '''
             Ensemble neuron data
         '''
-        if confirm("Gather ROI info for BMI? [Y/y] "):
+        if confirm("Gather ROI info for BMI? [Y/n] "):
             print("Plotting neurons...")
         else:
             print("Stopping...")
@@ -145,7 +145,7 @@ def main():
                                                                              neuron_ensembles[1],
                                                                              frames_per_reward_range, task_set,
                                                                              path_data['save_path'], fb_set)
-            cont = input("Are ROIs good for BMI? [Y/y] ")
+            cont = input("Are ROIs good for BMI? [Y/n] ")
             if cont == "" or cont.lower() == "y":
                 print("Continuing...")
             else:
@@ -164,7 +164,7 @@ def main():
         if not seed_base:
             vector_stim += task_set['f0_win']
 
-        cont = input("Acquire BMI? [Y/y]")
+        cont = input("Acquire BMI? [Y/n]")
         if cont == "" or cont.lower() == "y":
             print("Acquiring BMI...")
         else:

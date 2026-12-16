@@ -8,6 +8,8 @@ from params.play_tone import play_tone
 from recording_acqnvs_3i import recording_acqnvs_3i
 from rois.obtain_roi import get_roi
 
+from slidebook import SBReadFile
+
 def baseline_acqnvs_3i_old(task_set, path_data, roi_mask):
     # Save path
     base_name = 'baseline_online'
@@ -172,7 +174,11 @@ def baseline_acqnvs_3i_sbaccess(task_set, path_data, roi_mask, sb_access):
 
         temp_tp = 0
         # Assures that the number of frames captured matches the expected number of frames
+        #sb_file_reader = SBReadFile()
+        #sb_file_reader.Open(str(path_data['sldy_path']), inAll=False, inDebugPrint=False)
         while temp_tp < frame_limit:
+            #sb_file_reader.Refresh(capture+1)
+            #latest_tp = sb_file_reader.GetNumTimepoints(capture+1)
             # skips like 2 or 3 frames
             latest_tp = sb_access.GetLastImageStreamed(stream_id)  # sb_access.GetNumTimepoints(capture)
 
@@ -183,13 +189,19 @@ def baseline_acqnvs_3i_sbaccess(task_set, path_data, roi_mask, sb_access):
             temp_tp = latest_tp
 
             _ = sb_access.ReadImagePlaneBuf(capture, 0, latest_tp, 0, channel_names.index(roi_channel),
-                                            image_data[frame_counter])
+                                            image_data[frame_counter]) # between 12 and 17 frames apart
+
+            #image_data[frame_counter] = sb_file_reader.ReadImagePlaneBuf(capture+1, 0, latest_tp-1, 0,
+            #                                                             channel_names.index(roi_channel),
+            #                                                             True)
 
             base_activity[:, frame_counter] = get_roi(image_data[frame_counter], obtain_strc_mask_from_mask(roi_mask))
 
             frame_counter += 1
-            print(f'*** Countdown: {frame_limit - frame_counter}')
-            print(f'Elapsed time: {sb_access.GetElapsedTime(capture, latest_tp)} msec')  # This is just to ensure that the elapsed time is being updated
+            print(frame_counter)
+            print(temp_tp)
+            #print(f'*** Countdown: {frame_limit - frame_counter}')
+            #print(f'Elapsed time: {sb_access.GetElapsedTime(capture, latest_tp)} msec')  # This is just to ensure that the elapsed time is being updated
     finally:
         sb_access.StopStreaming()
         if sb_access.GetIsSlideModified(stream_id):
@@ -205,5 +217,5 @@ def baseline_acqnvs_3i_sbaccess(task_set, path_data, roi_mask, sb_access):
     print("Frame rate: ", fps)
 
     print('Finished baseline acquisition')
-    play_tone(7000, 1)
+    #play_tone(7000, 1)
     return base_activity, task_set

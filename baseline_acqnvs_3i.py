@@ -195,7 +195,8 @@ def baseline_acqnvs_3i_sbaccess(task_set, path_data, roi_mask, sb_access):
             #                                                             channel_names.index(roi_channel),
             #                                                             True)
 
-            base_activity[:, frame_counter] = get_roi(image_data[frame_counter], obtain_strc_mask_from_mask(roi_mask))
+            # check regular
+            base_activity[:, frame_counter] = get_roi(image_data[frame_counter], obtain_strc_mask_from_mask(roi_mask)) # 10 skips around 2 but over 100 > is slow
 
             frame_counter += 1
             print(frame_counter)
